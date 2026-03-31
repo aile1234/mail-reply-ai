@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="メール返信AI">
+<meta name="theme-color" content="#0066cc">
+<title>メール返信AI</title>
+<script>
+(function(){
+  function drawIcon(size) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    const s = size / 180;
+    const g = ctx.createLinearGradient(0, 0, size, size);
+    g.addColorStop(0, '#1a7fe8'); g.addColorStop(1, '#0047a8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    const rx=24*s,ry=52*s,rw=132*s,rh=88*s,rr=10*s;
+    ctx.moveTo(rx+rr,ry); ctx.lineTo(rx+rw-rr,ry);
+    ctx.quadraticCurveTo(rx+rw,ry,rx+rw,ry+rr);
+    ctx.lineTo(rx+rw,ry+rh-rr); ctx.quadraticCurveTo(rx+rw,ry+rh,rx+rw-rr,ry+rh);
+    ctx.lineTo(rx+rr,ry+rh); ctx.quadraticCurveTo(rx,ry+rh,rx,ry+rh-rr);
+    ctx.lineTo(rx,ry+rr); ctx.quadraticCurveTo(rx,ry,rx+rr,ry); ctx.fill();
+    ctx.fillStyle = '#1a7fe8';
+    ctx.beginPath();
+    ctx.moveTo(24*s,52*s); ctx.lineTo(90*s,106*s); ctx.lineTo(156*s,52*s);
+    ctx.closePath(); ctx.fill();
+    return c.toDataURL('image/png');
+  }
+  const ico = drawIcon(180);
+  const f = document.createElement('link'); f.rel='icon'; f.type='image/png'; f.sizes='32x32'; f.href=drawIcon(32); document.head.appendChild(f);
+  const a = document.createElement('link'); a.rel='apple-touch-icon'; a.sizes='180x180'; a.href=ico; document.head.appendChild(a);
+})();
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+  :root {
+    --bg:#f0f2f5;--surface:#fff;--border:#d8dde6;
+    --primary:#0066cc;--primary-light:#e8f0fb;--primary-dark:#004fa3;
+    --accent:#00a86b;--accent-light:#e6f7f2;
+    --warn:#e05c2e;--warn-light:#fdf0ec;
+    --text:#1a1d23;--text-mid:#4a5568;--text-light:#8a94a6;
+    --shadow:0 1px 4px rgba(0,0,0,.10),0 4px 16px rgba(0,0,0,.06);
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+  header{background:var(--primary);color:#fff;padding:0 24px;height:52px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,102,204,.25);position:sticky;top:0;z-index:100;}
+  header .logo{font-size:18px;font-weight:700;flex:1;}
+  header .badge{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);border-radius:4px;font-size:10px;padding:2px 7px;font-weight:500;}
+  .header-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:6px;padding:7px 14px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;transition:background .15s;font-family:inherit;}
+  .header-btn:hover{background:rgba(255,255,255,.28);}
+  .workspace{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto;min-height:calc(100vh - 52px);}
+  @media(max-width:900px){.workspace{grid-template-columns:1fr;}}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;}
+  .panel-header{padding:12px 16px;border-bottom:1px solid var(--border);background:#fafbfc;display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;flex-shrink:0;}
+  .panel-header .icon{width:22px;height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;}
+  .icon-blue{background:var(--primary-light);color:var(--primary);}
+  .icon-green{background:var(--accent-light);color:var(--accent);}
+  .panel-body{padding:14px 16px;flex:1;display:flex;flex-direction:column;gap:12px;overflow-y:auto;}
+  label{display:block;font-size:12px;font-weight:600;color:var(--text-mid);margin-bottom:5px;letter-spacing:.3px;}
+  textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:10px 12px;font-family:inherit;font-size:13.5px;color:var(--text);background:#fff;resize:vertical;transition:border-color .15s,box-shadow .15s;line-height:1.7;}
+  textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,102,204,.12);}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border:none;border-radius:6px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;}
+  .btn-primary{background:var(--primary);color:#fff;box-shadow:0 1px 4px rgba(0,102,204,.3);}
+  .btn-primary:hover{background:var(--primary-dark);transform:translateY(-1px);}
+  .btn-primary:disabled{background:#94afd4;cursor:not-allowed;transform:none;}
+  .btn-green{background:var(--accent);color:#fff;}
+  .btn-green:hover{background:#008f5b;transform:translateY(-1px);}
+  .btn-green:disabled{background:#7ec9a9;cursor:not-allowed;transform:none;}
+  .btn-outline{background:#fff;border:1px solid var(--border);color:var(--text-mid);}
+  .btn-outline:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-light);}
+  .btn-sm{padding:6px 12px;font-size:12px;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .tone-selector{display:flex;gap:6px;}
+  .tone-btn{flex:1;padding:7px 6px;border:1.5px solid var(--border);background:#fff;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;text-align:center;color:var(--text-mid);transition:all .15s;}
+  .tone-btn.active{border-color:var(--primary);background:var(--primary-light);color:var(--primary);}
+  .tone-btn:hover:not(.active){border-color:#bbc6d8;background:#f5f7fa;}
+  .default-inst-bar{background:var(--accent-light);border:1px solid #9adbc4;border-radius:6px;padding:8px 12px;font-size:12px;color:#1a5e40;display:none;}
+  .default-inst-bar.show{display:block;}
+  .dib-label{font-weight:700;font-size:11px;color:var(--accent);margin-bottom:2px;}
+  .dib-text{white-space:pre-wrap;word-break:break-all;line-height:1.6;}
+  .result-textarea{min-height:280px;background:#fafbfc;}
+  .char-count{text-align:right;font-size:11px;color:var(--text-light);margin-top:-8px;}
+  .section-label{font-size:12px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.8px;padding-bottom:6px;border-bottom:2px solid var(--primary-light);margin-bottom:4px;}
+  .divider{height:1px;background:var(--border);margin:4px 0;}
+  .proof-display{border:1px solid var(--border);border-radius:6px;padding:12px;min-height:180px;background:#fafbfc;line-height:1.8;font-size:13.5px;white-space:pre-wrap;word-break:break-all;}
+  .del-text{background:#fddede;color:#c0392b;text-decoration:line-through;border-radius:2px;padding:0 1px;}
+  .ins-text{background:#d4f5e6;color:#1a7a47;border-radius:2px;padding:0 1px;font-weight:600;}
+  .proof-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+  .proof-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:11.5px;font-weight:600;}
+  .badge-ok{background:var(--accent-light);color:var(--accent);}
+  .badge-fix{background:var(--warn-light);color:var(--warn);}
+  .badge-info{background:var(--primary-light);color:var(--primary);}
+  .suggestion-list{display:flex;flex-direction:column;gap:6px;}
+  .suggestion-item{border:1px solid var(--border);border-radius:6px;padding:8px 12px;background:#fff;display:flex;align-items:flex-start;gap:10px;}
+  .sug-icon{font-size:16px;flex-shrink:0;margin-top:1px;}
+  .sug-body{flex:1;}
+  .sug-title{font-weight:600;font-size:12.5px;color:var(--warn);margin-bottom:2px;}
+  .sug-desc{font-size:12px;color:var(--text-mid);line-height:1.5;}
+  .sug-apply{background:var(--warn-light);border:1px solid #f4b8a0;color:var(--warn);border-radius:4px;font-size:11px;padding:3px 8px;cursor:pointer;font-weight:600;white-space:nowrap;flex-shrink:0;margin-top:1px;transition:background .12s;font-family:inherit;}
+  .sug-apply:hover{background:#faddcd;}
+  .loading-indicator{display:none;align-items:center;gap:8px;color:var(--primary);font-size:13px;font-weight:500;padding:8px 0;}
+  .loading-indicator.show{display:flex;}
+  .spinner{width:16px;height:16px;border:2px solid var(--primary-light);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .empty-state{text-align:center;color:var(--text-light);padding:32px 16px;font-size:13px;}
+  .empty-state .empty-icon{font-size:32px;margin-bottom:8px;}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center;}
+  .modal-overlay.show{display:flex;}
+  .modal{background:#fff;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.22);width:540px;max-width:95vw;max-height:88vh;display:flex;flex-direction:column;animation:modalIn .2s cubic-bezier(.34,1.4,.64,1);}
+  @keyframes modalIn{from{transform:scale(.93) translateY(12px);opacity:0;}to{transform:none;opacity:1;}}
+  .modal-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+  .modal-title{font-size:15px;font-weight:700;flex:1;}
+  .modal-close{background:none;border:none;cursor:pointer;font-size:20px;color:var(--text-light);line-height:1;padding:2px 6px;border-radius:4px;transition:background .12s;}
+  .modal-close:hover{background:#f0f2f5;}
+  .modal-body{padding:20px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:16px;}
+  .modal-footer{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;}
+  .saved-preview{background:#f7f9fc;border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:13px;color:var(--text);white-space:pre-wrap;word-break:break-all;line-height:1.7;min-height:60px;}
+  .saved-preview.empty{color:var(--text-light);font-style:italic;}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#1a1d23;color:#fff;padding:10px 22px;border-radius:8px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:999;pointer-events:none;}
+  #toast.show{transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">✉ メール返信AI</div>
+  <div class="badge">個人用</div>
+  <button class="header-btn" onclick="downloadApp()">⬇ ダウンロード</button>
+  <button class="header-btn" onclick="openSettings()">⚙ 設定</button>
+</header>
+
+<div class="workspace">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="icon icon-blue">📨</div>
+      受信メール・返信設定
+    </div>
+    <div class="panel-body">
+      <div>
+        <label>受信メール本文</label>
+        <textarea id="receivedMail" rows="11" placeholder="返信したいメールをここに貼り付けてください…"></textarea>
+        <div class="char-count" id="rcvCount">0 / 3000文字</div>
+      </div>
+      <div>
+        <label>返信トーン</label>
+        <div class="tone-selector">
+          <div class="tone-btn" data-tone="formal" onclick="setTone(this)">🎩 丁寧（敬語）</div>
+          <div class="tone-btn active" data-tone="normal" onclick="setTone(this)">💼 普通（ビジネス）</div>
+          <div class="tone-btn" data-tone="casual" onclick="setTone(this)">✉ 簡潔</div>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+          <label style="margin-bottom:0;">返信の要点・指示</label>
+          <button class="btn btn-outline btn-sm" onclick="saveCurrentInstructions()" style="font-size:11px;padding:4px 10px;">💾 設定に保存</button>
+        </div>
+        <textarea id="instructions" rows="4" placeholder="今回の返信で伝えたい要点や特別な指示を入力…&#10;（未入力の場合は共通指示のみ使用されます）"></textarea>
+      </div>
+      <div class="default-inst-bar" id="defaultInstBar">
+        <div class="dib-label">📌 すべての返信に反映される共通指示</div>
+        <div class="dib-text" id="defaultInstText"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="genBtn" onclick="generateReply()">✨ 返信文を生成</button>
+        <button class="btn btn-outline" onclick="clearAll()">クリア</button>
+      </div>
+      <div class="loading-indicator" id="genLoading"><div class="spinner"></div>AIが返信文を作成中…</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="icon icon-green">🤖</div>
+      生成結果・校正
+    </div>
+    <div class="panel-body">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">📝</div>
+        左側にメールを入力して<br>「返信文を生成」をクリックしてください
+      </div>
+      <div id="resultContent" style="display:none;flex-direction:column;gap:12px;">
+        <div><div class="section-label">生成された返信文</div></div>
+        <div>
+          <textarea class="result-textarea" id="replyText" rows="12"></textarea>
+          <div class="char-count" id="replyCount">0文字</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-green btn-sm" id="proofBtn" onclick="proofread()">🔍 校正する</button>
+          <button class="btn btn-outline btn-sm" onclick="copyReply()">📋 コピー</button>
+          <button class="btn btn-outline btn-sm" onclick="regenerate()">🔄 再生成</button>
+        </div>
+        <div class="loading-indicator" id="proofLoading"><div class="spinner"></div>校正AIが確認中…</div>
+        <div id="proofResult" style="display:none;">
+          <div class="divider"></div>
+          <div class="section-label" style="margin-top:4px;">校正結果</div>
+          <div class="proof-summary" id="proofSummary"></div>
+          <div>
+            <label>校正後の文章（変更点を表示）</label>
+            <div class="proof-display" id="proofDisplay"></div>
+          </div>
+          <div>
+            <label style="margin-top:8px;">修正の提案</label>
+            <div class="suggestion-list" id="suggestionList"></div>
+          </div>
+          <div class="btn-row" style="margin-top:4px;">
+            <button class="btn btn-green btn-sm" onclick="applyAllFixes()">✅ すべての修正を適用</button>
+            <button class="btn btn-outline btn-sm" onclick="copyProofed()">📋 校正後をコピー</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 設定モーダル -->
+<div class="modal-overlay" id="settingsModal" onclick="overlayClose(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span style="font-size:18px;">⚙</span>
+      <div class="modal-title">設定</div>
+      <button class="modal-close" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12.5px;color:var(--text-mid);line-height:1.65;background:#f7f9fc;border:1px solid var(--border);border-radius:6px;padding:10px 14px;">
+        💡 ここに保存した指示は、<strong>すべての返信文生成に自動的に反映</strong>されます。
+      </div>
+      <div>
+        <label>現在の保存済み共通指示</label>
+        <div class="saved-preview" id="savedInstPreview"></div>
+      </div>
+      <div>
+        <label>共通指示を編集</label>
+        <textarea id="editInstText" rows="8" placeholder="例：&#10;・返信の最後に「何かご不明な点がございましたらお気軽にご連絡ください。」を必ず入れる&#10;・社名は「株式会社エールサービス」と正式名称で書く&#10;・メールの結びは「どうぞよろしくお願いいたします。」で統一する"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="clearEditField()" style="margin-right:auto;">🗑 クリア</button>
+      <button class="btn btn-outline" onclick="closeSettings()">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveFromModal()">💾 保存する</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// GAS経由でAPI呼び出し（APIキー不要）
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbyrMdQRjoxEzN9ygmqTAo1UmljhucsA84ITwqbspOuFXWAD5I9-f-N87cdCM66SFeR4Kg/exec';
+
+async function callAI(prompt) {
+  const resp = await fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({
+      messages: [{ role: 'user', content: prompt }],
+      max_tokens: 1000
+    })
+  });
+  const data = await resp.json();
+  if (data.error) throw new Error(data.error.message || data.error || JSON.stringify(data.error));
+  return data.content?.map(i => i.text || '').join('') || '';
+}
+
+let defaultInstruction = '';
+let selectedTone = 'normal';
+let currentSuggestions = [];
+const toneLabel = { formal:'丁寧な敬語調', normal:'ビジネス標準', casual:'簡潔' };
+
+async function loadDefaultInstruction() {
+  try {
+    if (window.storage) {
+      const r = await window.storage.get('mail-reply-default-inst');
+      if (r && r.value) defaultInstruction = r.value;
+    }
+  } catch(e) {}
+  updateDefaultInstBar();
+}
+async function saveDefaultInstruction(text) {
+  defaultInstruction = text;
+  try { if (window.storage) await window.storage.set('mail-reply-default-inst', text); } catch(e) {}
+  updateDefaultInstBar();
+}
+function updateDefaultInstBar() {
+  const bar = document.getElementById('defaultInstBar');
+  const txt = document.getElementById('defaultInstText');
+  if (defaultInstruction.trim()) { txt.textContent = defaultInstruction; bar.classList.add('show'); }
+  else { bar.classList.remove('show'); }
+}
+function openSettings() {
+  const preview = document.getElementById('savedInstPreview');
+  if (defaultInstruction.trim()) { preview.textContent = defaultInstruction; preview.classList.remove('empty'); }
+  else { preview.textContent = '（未設定）'; preview.classList.add('empty'); }
+  document.getElementById('editInstText').value = defaultInstruction;
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('show'); }
+function overlayClose(e) { if (e.target === document.getElementById('settingsModal')) closeSettings(); }
+function saveFromModal() {
+  const text = document.getElementById('editInstText').value.trim();
+  saveDefaultInstruction(text);
+  closeSettings();
+  showToast(text ? '共通指示を保存しました' : '共通指示をクリアしました');
+}
+function clearEditField() { document.getElementById('editInstText').value = ''; }
+function saveCurrentInstructions() {
+  const text = document.getElementById('instructions').value.trim();
+  if (!text) { alert('保存する内容がありません'); return; }
+  if (!confirm('この内容を共通指示として保存しますか？')) return;
+  saveDefaultInstruction(text);
+  showToast('共通指示として保存しました');
+}
+function setTone(el) {
+  document.querySelectorAll('.tone-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  selectedTone = el.dataset.tone;
+}
+document.getElementById('receivedMail').addEventListener('input', function() {
+  document.getElementById('rcvCount').textContent = this.value.length + ' / 3000文字';
+});
+document.getElementById('replyText').addEventListener('input', function() {
+  document.getElementById('replyCount').textContent = this.value.length + '文字';
+});
+function clearAll() {
+  document.getElementById('receivedMail').value = '';
+  document.getElementById('instructions').value = '';
+  document.getElementById('rcvCount').textContent = '0 / 3000文字';
+  document.getElementById('emptyState').style.display = 'block';
+  document.getElementById('resultContent').style.display = 'none';
+  document.getElementById('proofResult').style.display = 'none';
+}
+async function generateReply() {
+  const received = document.getElementById('receivedMail').value.trim();
+  if (!received) { alert('受信メールを入力してください'); return; }
+  const thisInst = document.getElementById('instructions').value.trim();
+  const tone = toneLabel[selectedTone];
+  const combinedInst = [defaultInstruction.trim(), thisInst].filter(Boolean).join('\n');
+  setLoading('gen', true);
+  const prompt = `あなたはビジネスメールの返信文作成の専門家です。
+以下の受信メールに対して、${tone}で返信メールを作成してください。
+
+【受信メール本文】
+${received}
+${combinedInst ? '\n【指示・要点（必ず守ること）】\n' + combinedInst : ''}
+
+【要件】
+- 件名は不要、本文のみ
+- 宛名から自然に書き出す
+- 自然で読みやすい日本語ビジネスメール
+- 返信文のみを出力し、説明や前置きは一切不要`;
+  try {
+    const text = await callAI(prompt);
+    document.getElementById('replyText').value = text;
+    document.getElementById('replyCount').textContent = text.length + '文字';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('resultContent').style.display = 'flex';
+    document.getElementById('proofResult').style.display = 'none';
+  } catch(e) { alert('エラー：' + e.message); }
+  finally { setLoading('gen', false); }
+}
+async function proofread() {
+  const text = document.getElementById('replyText').value.trim();
+  if (!text) { alert('返信文がありません'); return; }
+  setLoading('proof', true);
+  const prompt = `あなたは日本語ビジネス文書の校正専門家です。
+以下のメール本文を校正し、必ずJSON形式のみで返答してください。
+
+【校正対象】
+${text}
+
+{"hasIssues":true,"issueCount":数字,"corrections":[{"original":"元","corrected":"修正後","reason":"理由","type":"typo|grammar|keigo|style"}],"overallComment":"コメント"}
+
+問題なければcorrectionsは空配列、hasIssuesはfalse。`;
+  try {
+    let raw = await callAI(prompt);
+    raw = raw.replace(/```json|```/g, '').trim();
+    let result;
+    try { result = JSON.parse(raw); } catch(e) { result = { hasIssues:false, corrections:[], overallComment:'解析失敗' }; }
+    renderProofResult(result, text);
+  } catch(e) { alert('校正エラー: ' + e.message); }
+  finally { setLoading('proof', false); }
+}
+const typeLabel = { typo:'誤字脱字', grammar:'文法', keigo:'敬語', style:'表現' };
+const typeIcon = { typo:'🔤', grammar:'📖', keigo:'🎓', style:'✏️' };
+function renderProofResult(result, original) {
+  currentSuggestions = result.corrections || [];
+  const s = document.getElementById('proofSummary');
+  s.innerHTML = (!result.hasIssues || !currentSuggestions.length)
+    ? '<span class="proof-badge badge-ok">✅ 問題なし</span>'
+    : `<span class="proof-badge badge-fix">⚠ ${result.issueCount || currentSuggestions.length}件の修正候補</span>`;
+  if (result.overallComment) s.innerHTML += `<span class="proof-badge badge-info">💬 ${result.overallComment}</span>`;
+  let display = escHtml(original);
+  currentSuggestions.forEach(c => {
+    if (c.original && c.corrected)
+      display = display.replace(escHtml(c.original), `<span class="del-text">${escHtml(c.original)}</span><span class="ins-text">${escHtml(c.corrected)}</span>`);
+  });
+  document.getElementById('proofDisplay').innerHTML = display || escHtml(original);
+  document.getElementById('suggestionList').innerHTML = !currentSuggestions.length
+    ? '<div style="color:var(--text-light);font-size:13px;text-align:center;padding:12px;">修正候補はありません</div>'
+    : currentSuggestions.map((c,i) => `
+      <div class="suggestion-item">
+        <div class="sug-icon">${typeIcon[c.type]||'✏️'}</div>
+        <div class="sug-body">
+          <div class="sug-title">${typeLabel[c.type]||'修正'}：「${esc(c.original)}」→「${esc(c.corrected)}」</div>
+          <div class="sug-desc">${esc(c.reason)}</div>
+        </div>
+        <button class="sug-apply" onclick="applySingleFix(${i})">適用</button>
+      </div>`).join('');
+  document.getElementById('proofResult').style.display = 'block';
+}
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function applySingleFix(i) {
+  const c = currentSuggestions[i]; if (!c) return;
+  document.getElementById('replyText').value = document.getElementById('replyText').value.replace(c.original, c.corrected);
+  document.getElementById('replyCount').textContent = document.getElementById('replyText').value.length + '文字';
+  showToast('修正を適用しました');
+}
+function applyAllFixes() {
+  let t = document.getElementById('replyText').value;
+  currentSuggestions.forEach(c => { if (c.original && c.corrected) t = t.replaceAll(c.original, c.corrected); });
+  document.getElementById('replyText').value = t;
+  document.getElementById('replyCount').textContent = t.length + '文字';
+  showToast('すべての修正を適用しました');
+}
+function regenerate() { document.getElementById('proofResult').style.display = 'none'; generateReply(); }
+function copyReply() { navigator.clipboard.writeText(document.getElementById('replyText').value).then(() => showToast('返信文をコピーしました')); }
+function copyProofed() { navigator.clipboard.writeText(document.getElementById('replyText').value).then(() => showToast('校正後の文章をコピーしました')); }
+function setLoading(type, show) {
+  if (type === 'gen') { document.getElementById('genLoading').classList.toggle('show', show); document.getElementById('genBtn').disabled = show; }
+  else { document.getElementById('proofLoading').classList.toggle('show', show); document.getElementById('proofBtn').disabled = show; }
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = '✅ ' + msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+function downloadApp() {
+  const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'メール返信AI.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('ダウンロードしました');
+}
+loadDefaultInstruction();
+</script>
+</body>
+</html>
